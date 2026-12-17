@@ -139,6 +139,7 @@ export function isRuntimeSnoozed(
 
 export function classifyRuntimeUsage(rt: RuntimeView, idleAlertMinutes = 15): RuntimeUsageState {
   if (rt.isGhost) return 'ghost';
+  if (rt.gpuAntiIdleEnabled && rt.leaseState !== 'ready') return 'in_use';
   if (rt.idleReason) return 'idle_burn';
   if (rt.leaseState === 'ready') return 'ready';
   if (rt.kernelBusy === true) return 'in_use';
@@ -890,6 +891,10 @@ export function mergeLiveSnapshotWithGuard(
       keepConfirmed,
       keepAliveEnabled:
         typeof rt.keepAliveEnabled === 'boolean' ? rt.keepAliveEnabled : prevRt?.keepAliveEnabled,
+      gpuAntiIdleEnabled:
+        typeof rt.gpuAntiIdleEnabled === 'boolean'
+          ? rt.gpuAntiIdleEnabled
+          : prevRt?.gpuAntiIdleEnabled,
       lastHeartbeatSecAgo:
         rt.lastHeartbeatSecAgo !== undefined ? rt.lastHeartbeatSecAgo : prevRt?.lastHeartbeatSecAgo,
       lastHeartbeatAt:

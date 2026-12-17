@@ -1166,6 +1166,62 @@ export const App: React.FC = () => {
     [fetchLive, getDisconnectedActionMsg, recordInteraction, showToast]
   );
 
+  const handleToggleGpuAntiIdle = useCallback(
+    async (endpoint: string, nextValue: boolean) => {
+      recordInteraction();
+      if (!hostConnectedRef.current) {
+        showToast(getDisconnectedActionMsg());
+        return;
+      }
+      const target = dashboardRef.current.runtimes.find((r) => r.endpoint === endpoint);
+      const targetName = target?.sessionName || endpoint;
+      fetchSeqRef.current += 1;
+
+      const patchRuntime = (snap: DashboardSnapshot): DashboardSnapshot => ({
+        ...snap,
+        runtimes: snap.runtimes.map((r) =>
+          r.endpoint === endpoint
+            ? {
+                ...r,
+                gpuAntiIdleEnabled: nextValue,
+              }
+            : r
+        ),
+      });
+      setDashboard((prev) => patchRuntime(prev));
+      if (lastLiveSnapRef.current) {
+        lastLiveSnapRef.current = patchRuntime(lastLiveSnapRef.current);
+      }
+
+      try {
+        await mcpClient.callTool('app_set_gpu_anti_idle', {
+          endpoint,
+          enabled: nextValue,
+          accountId: target?.accountId,
+        });
+        showToast(
+          nextValue
+            ? isEnRef.current
+              ? `Enabled continuous GPU Anti-Idle Render for ${targetName}`
+              : `已为 ${targetName} 开启 GPU 持续渲染保活`
+            : isEnRef.current
+              ? `Disabled GPU Anti-Idle Render for ${targetName}`
+              : `已为 ${targetName} 关闭 GPU 持续渲染保活`
+        );
+        void fetchLive({ silent: true, localOnly: true });
+      } catch (err) {
+        const errStr = err instanceof Error ? err.message : String(err);
+        showToast(
+          isEnRef.current
+            ? `Failed to update GPU Anti-Idle Render, syncing state: ${errStr}`
+            : `GPU 持续渲染开关更新失败，正在同步状态: ${errStr}`
+        );
+        void fetchLive({ silent: true, localOnly: true });
+      }
+    },
+    [fetchLive, getDisconnectedActionMsg, recordInteraction, showToast]
+  );
+
   const handleRefresh = useCallback(async () => {
     recordInteraction();
     if (!hostConnectedRef.current) {
@@ -2446,6 +2502,7 @@ export const App: React.FC = () => {
                     onUpdateLease={handleUpdateLease}
                     onSetLeaseReady={handleSetLeaseReady}
                     onToggleKeepAlive={handleToggleKeepAlive}
+                    onToggleGpuAntiIdle={handleToggleGpuAntiIdle}
                     onToggleKeepConfirmed={handleToggleKeepConfirmed}
                     onMountDrive={setDriveMountRuntime}
                   />

@@ -255,6 +255,7 @@ test('MCP stdio server initializes with MCP-App capabilities, serves ui:// resou
       'app_drive_mount_start',
       'app_drive_mount_confirm',
       'app_drive_mount_cancel',
+      'app_set_gpu_anti_idle',
     ]) {
       assert.ok(byName[hubTool], `${hubTool} must exist`);
       assert.deepEqual(byName[hubTool]._meta?.ui?.visibility, ['app'], `${hubTool} must stay app-only`);
@@ -263,7 +264,7 @@ test('MCP stdio server initializes with MCP-App capabilities, serves ui:// resou
     const colabTools = toolsRes.tools.filter((t) => t.name.startsWith('colab_'));
     const appTools = toolsRes.tools.filter((t) => t.name.startsWith('app_'));
     assert.equal(colabTools.length, 18, `Expected 18 colab_* tools, got ${colabTools.length}`);
-    assert.equal(appTools.length, 33, `Expected 33 app_* tools, got ${appTools.length}`);
+    assert.equal(appTools.length, 34, `Expected 34 app_* tools, got ${appTools.length}`);
 
     // Verify app_test_race_notify stays app-only and no colab_* tool exposes notify test/config
     assert.ok(byName.app_test_race_notify, 'app_test_race_notify must exist');

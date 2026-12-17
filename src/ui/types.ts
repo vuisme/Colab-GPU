@@ -143,6 +143,7 @@ export interface RuntimeView {
   uptimeSec?: number;
   hourlyRate?: number;
   keepAliveEnabled?: boolean;
+  gpuAntiIdleEnabled?: boolean;
   lastHeartbeatSecAgo?: number | null;
   lastHeartbeatAt?: string | null;
   keepAliveError?: string | null;

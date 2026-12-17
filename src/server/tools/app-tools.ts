@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ColabApiClient, ListedAssignment } from '../colab/api.js';
 import type { AuthManager } from '../colab/auth.js';
 import type { KeepAliveManager } from '../colab/keepalive.js';
+import { setRemoteGpuAntiIdle } from '../colab/gpu-anti-idle.js';
 import { stopKeepAliveDaemon } from '../colab/keepalive-daemon.js';
 import { createRaceNotifier, type RaceNotifier } from '../colab/notifier.js';
 import { verifyHfToken, type VerifyHfTokenResult } from '../colab/hub.js';
@@ -895,6 +896,51 @@ export function registerAppOnlyTools(
           endpoint,
           keepAliveEnabled: res.keepAliveEnabled,
           status: keepAlive?.getStatus(endpoint) ?? null,
+        } as unknown as Record<string, unknown>,
+      };
+    }
+  );
+
+  registerAppTool(
+    server,
+    'app_set_gpu_anti_idle',
+    {
+      title: 'Toggle GPU Anti-Idle Render',
+      description:
+        'Enable or disable continuous cooperative GPU anti-idle rendering on a rented Colab GPU (automatically yields to real workloads).',
+      inputSchema: {
+        endpoint: z.string().min(1),
+        enabled: z.boolean(),
+        accountId: z.string().optional(),
+      },
+      _meta: appMeta,
+    },
+    async (args) => {
+      const endpoint = args.endpoint.trim();
+      const leases = await store.getLeases();
+      const existingLease = leases[endpoint];
+      const resolvedAccountId = args.accountId?.trim() || existingLease?.accountId?.trim() || undefined;
+
+      const res = await store.setLeaseGpuAntiIdle(endpoint, args.enabled, {
+        accountId: resolvedAccountId,
+      });
+      const remote = await setRemoteGpuAntiIdle(executor, endpoint, args.enabled);
+      cache?.invalidateAll();
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: res.gpuAntiIdleEnabled
+              ? `已为 ${endpoint} 开启 GPU 持续渲染保活${remote.ok ? '' : ` (远端启动待重试: ${remote.error || 'unknown'})`}`
+              : `已为 ${endpoint} 关闭 GPU 持续渲染保活`,
+          },
+        ],
+        structuredContent: {
+          endpoint,
+          gpuAntiIdleEnabled: res.gpuAntiIdleEnabled,
+          remoteOk: remote.ok,
+          remoteError: remote.error ?? null,
         } as unknown as Record<string, unknown>,
       };
     }

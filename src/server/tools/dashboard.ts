@@ -109,6 +109,7 @@ export interface RuntimeDashboardView {
   snoozeUntil?: string | null;
   keepConfirmed?: boolean;
   keepAliveEnabled?: boolean;
+  gpuAntiIdleEnabled?: boolean;
   lastHeartbeatSecAgo?: number | null;
   lastHeartbeatAt?: string | null;
   keepAliveError?: string | null;
@@ -271,7 +272,7 @@ function summarizeDashboard(
       continue;
     }
 
-    if (rt.idleReason && !rt.keepConfirmed) {
+    if (rt.idleReason && !rt.keepConfirmed && !rt.gpuAntiIdleEnabled) {
       idleBurnCount += 1;
       const mins = rt.idleMinutes ?? 0;
       const vramText =
@@ -511,6 +512,7 @@ async function overlayLocalDashboardState(params: {
       snoozeUntil,
       keepConfirmed: Boolean(snoozeUntil),
       keepAliveEnabled,
+      gpuAntiIdleEnabled: Boolean(lease?.gpuAntiIdleEnabled),
       ...(rtSession?.driveMounted
         ? {
             driveMounted: true,
@@ -799,6 +801,7 @@ export async function buildLiveDashboard(
               snoozeUntil,
               keepConfirmed: Boolean(snoozeUntil),
               keepAliveEnabled,
+              gpuAntiIdleEnabled: Boolean(lease?.gpuAntiIdleEnabled),
               ...(rtSession?.driveMounted
                 ? {
                     driveMounted: true,
@@ -881,6 +884,7 @@ export async function buildLiveDashboard(
                 leaseKeepAlive: lease?.keepAliveEnabled,
                 defaultKeepAlive: config.defaultKeepAlive,
               }),
+              gpuAntiIdleEnabled: Boolean(lease?.gpuAntiIdleEnabled),
               ...(rtSession?.driveMounted
                 ? {
                     driveMounted: true,

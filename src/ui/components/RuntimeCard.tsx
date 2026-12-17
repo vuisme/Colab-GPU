@@ -11,6 +11,7 @@ interface RuntimeCardProps {
   onSetLeaseReady?: (runtime: RuntimeView) => Promise<void> | void;
   onToggleKeepConfirmed: (endpoint: string, keep: boolean, snoozeMinutes?: number) => void;
   onToggleKeepAlive?: (endpoint: string, nextValue: boolean) => void;
+  onToggleGpuAntiIdle?: (endpoint: string, nextValue: boolean) => void;
   onRefreshLog?: (endpoint: string) => void;
   onRestartKernel?: (runtime: RuntimeView) => void;
   onMountDrive?: (runtime: RuntimeView) => void;
@@ -118,6 +119,7 @@ export const RuntimeCard = React.memo(function RuntimeCard({
   onSetLeaseReady,
   onToggleKeepConfirmed,
   onToggleKeepAlive,
+  onToggleGpuAntiIdle,
   onRefreshLog,
   onRestartKernel,
   onMountDrive,
@@ -189,6 +191,7 @@ export const RuntimeCard = React.memo(function RuntimeCard({
       : null;
   const uptimeText = formatDuration(runtime.uptimeSec);
   const keepAlive = runtime.keepAliveEnabled ?? false;
+  const gpuAntiIdle = runtime.gpuAntiIdleEnabled ?? false;
   const usage = classifyRuntimeUsage(runtime, idleAlertMinutes);
   const snoozed = isRuntimeSnoozed(runtime, nowMs);
   const isUnconfirmedIdle = usage === 'idle_burn' && !snoozed;
@@ -694,6 +697,44 @@ export const RuntimeCard = React.memo(function RuntimeCard({
           >
             {pick('未启用保活 · Colab ~90m 无交互回收', 'Keepalive OFF · Colab ~90m Idle Reclaim')}
           </span>
+        )}
+
+        {onToggleGpuAntiIdle && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={gpuAntiIdle}
+            className="switch"
+            title={
+              gpuAntiIdle
+                ? pick(
+                    '已开启 GPU 持续渲染保活：空闲时自动保持 GPU 算力活跃防止 Colab 闲置回收；检测到 ComfyUI / 训练 / 推理等真实任务时 <0.35s 自动释放显存并让路。',
+                    'GPU Anti-Idle Render ON: keeps GPU compute active when idle to prevent Colab reclaim, and yields in <0.35s whenever real ComfyUI / training / inference workloads run.'
+                  )
+                : pick(
+                    'GPU 持续渲染已关闭：点击开启后，GPU 空闲时将自动运行轻量算力保活并在真实任务出现时自动让路。',
+                    'GPU Anti-Idle Render OFF: click to keep GPU compute continuously active when idle (auto-yields to real jobs).'
+                  )
+            }
+            onClick={() => onToggleGpuAntiIdle(runtime.endpoint, !gpuAntiIdle)}
+          >
+            <span className={`switch-track ${gpuAntiIdle ? 'on' : ''}`}>
+              <span className="switch-thumb" />
+            </span>
+            <span>
+              {pick('🔥 持续渲染 ', '🔥 Anti-Idle Render ')}
+              <strong>{gpuAntiIdle ? 'ON' : 'OFF'}</strong>
+            </span>
+            {gpuAntiIdle ? (
+              <span className="tabular" style={{ color: 'var(--st-idle)' }}>
+                {pick('(闲时算力保活 ✓)', '(GPU active ✓)')}
+              </span>
+            ) : (
+              <span className="tabular" style={{ color: 'var(--text-3)' }}>
+                {pick('(防 0% 算力断连)', '(prevents 0% GPU drop)')}
+              </span>
+            )}
+          </button>
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

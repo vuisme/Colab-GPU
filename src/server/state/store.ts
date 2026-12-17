@@ -124,6 +124,7 @@ export interface LeaseEntry {
   vramGb?: number | null;
   snoozeUntil?: string | null;
   keepAliveEnabled?: boolean;
+  gpuAntiIdleEnabled?: boolean;
   readySince?: string;
   reservedFor?: string;
   reservedUntil?: string;
@@ -1792,6 +1793,47 @@ export class PluginStore {
       leases[cleanEndpoint] = updated;
       writeJsonAtomic(this.leasesPath, leases);
       return { keepAliveEnabled: enabled, lease: updated };
+    });
+  }
+
+  /**
+   * Persist per-runtime GPU Anti-Idle continuous render toggle without overwriting
+   * ownership/state markers so Ghost GPUs preserve their [?] identity.
+   */
+  async setLeaseGpuAntiIdle(
+    endpoint: string,
+    enabled: boolean,
+    fallbackMeta?: Partial<Pick<LeaseEntry, 'accountId'>>
+  ): Promise<{ gpuAntiIdleEnabled: boolean; lease: LeaseEntry }> {
+    const cleanEndpoint = endpoint.trim();
+    if (!cleanEndpoint) {
+      throw new Error('endpoint 不能为空');
+    }
+    return this.withDomainLock('leases', async () => {
+      const leases = await this.getLeasesForMutation();
+      const existing = leases[cleanEndpoint];
+      const nowIso = new Date().toISOString();
+      const cleanAccount = fallbackMeta?.accountId?.trim() || undefined;
+
+      const updated: LeaseEntry = existing
+        ? {
+            ...existing,
+            ...(cleanAccount && !existing.accountId ? { accountId: cleanAccount } : {}),
+            gpuAntiIdleEnabled: enabled,
+            updatedAt: nowIso,
+          }
+        : {
+            owner: '',
+            note: '',
+            ...(cleanAccount ? { accountId: cleanAccount } : {}),
+            gpuAntiIdleEnabled: enabled,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+      leases[cleanEndpoint] = updated;
+      writeJsonAtomic(this.leasesPath, leases);
+      return { gpuAntiIdleEnabled: enabled, lease: updated };
     });
   }
 
